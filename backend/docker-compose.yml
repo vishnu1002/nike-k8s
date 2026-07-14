@@ -1,0 +1,88 @@
+services:
+  api-proxy-service:
+    container_name: api-proxy-service
+    build:
+      context: ./api-proxy-service
+    env_file: [./.env]
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  auth-service:
+    container_name: auth-service
+    build:
+      context: ./auth-service
+    env_file: [./.env]
+    ports: ["8001:8001"]
+    volumes:
+      - auth_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  products-service:
+    container_name: products-service
+    build:
+      context: ./products-service
+    env_file: [./.env]
+    ports: ["8002:8002"]
+    volumes:
+      - products_data:/data
+    depends_on:
+      api-proxy-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8002/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  user-service:
+    container_name: user-service
+    build:
+      context: ./user-service
+    env_file: [./.env]
+    ports: ["8003:8003"]
+    volumes:
+      - user_data:/data
+    depends_on:
+      products-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  cart-service:
+    container_name: cart-service
+    build:
+      context: ./cart-service
+    env_file: [./.env]
+    ports: ["8004:8004"]
+    volumes:
+      - cart_data:/data
+    depends_on:
+      products-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8004/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  auth_data:
+  products_data:
+  user_data:
+  cart_data:
